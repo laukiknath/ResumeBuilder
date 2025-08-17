@@ -12,7 +12,7 @@ const PORT = 5000;
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 // Resume templates
 const templates = {
@@ -35,7 +35,7 @@ const templates = {
 
 // Generate HTML for resume based on template
 const generateResumeHTML = (data, templateType = 'modern') => {
-  const { personalInfo, education, workExperience, skills, projects, certifications, profileSummary } = data;
+  const { personalInfo = {}, education = [], workExperience = [], skills = [], projects = [], certifications = [], profileSummary = '' } = data;
   
   const baseStyles = `
     <style>
@@ -97,9 +97,9 @@ const generateResumeHTML = (data, templateType = 'modern') => {
     <body>
       <div class="container">
         <div class="header">
-          <div class="name">${personalInfo.name}</div>
-          <div class="contact">${personalInfo.email} | ${personalInfo.phone}</div>
-          <div class="contact">${personalInfo.address}</div>
+          <div class="name">${personalInfo.name || 'Your Name'}</div>
+          <div class="contact">${personalInfo.email || 'email@example.com'} | ${personalInfo.phone || 'Phone'}</div>
+          <div class="contact">${personalInfo.address || 'Address'}</div>
           ${personalInfo.linkedin ? `<div class="contact">${personalInfo.linkedin}</div>` : ''}
           ${personalInfo.website ? `<div class="contact">${personalInfo.website}</div>` : ''}
         </div>
@@ -116,8 +116,8 @@ const generateResumeHTML = (data, templateType = 'modern') => {
             <div class="section-title">WORK EXPERIENCE</div>
             ${workExperience.map(exp => `
               <div class="item">
-                <div class="item-title">${exp.position}</div>
-                <div class="item-subtitle">${exp.company} | ${exp.location} | ${exp.startDate} - ${exp.current ? 'Present' : exp.endDate}</div>
+                <div class="item-title">${exp.position || 'Position'}</div>
+                <div class="item-subtitle">${exp.company || 'Company'} | ${exp.location || 'Location'} | ${exp.startDate || 'Start Date'} - ${exp.current ? 'Present' : (exp.endDate || 'End Date')}</div>
                 ${exp.description ? `<div class="item-description">${exp.description.replace(/\n/g, '<br>')}</div>` : ''}
               </div>
             `).join('')}
@@ -129,8 +129,8 @@ const generateResumeHTML = (data, templateType = 'modern') => {
             <div class="section-title">EDUCATION</div>
             ${education.map(edu => `
               <div class="item">
-                <div class="item-title">${edu.degree}</div>
-                <div class="item-subtitle">${edu.institution} | ${edu.startDate} - ${edu.endDate}</div>
+                <div class="item-title">${edu.degree || 'Degree'}</div>
+                <div class="item-subtitle">${edu.institution || 'Institution'} | ${edu.startDate || 'Start Date'} - ${edu.endDate || 'End Date'}</div>
                 ${edu.gpa ? `<div class="item-description">GPA: ${edu.gpa}</div>` : ''}
                 ${edu.description ? `<div class="item-description">${edu.description}</div>` : ''}
               </div>
@@ -152,10 +152,10 @@ const generateResumeHTML = (data, templateType = 'modern') => {
             <div class="section-title">PROJECTS</div>
             ${projects.map(project => `
               <div class="item">
-                <div class="item-title">${project.name}</div>
-                <div class="item-subtitle">${project.startDate} - ${project.endDate}</div>
-                <div class="item-description">${project.description}</div>
-                <div class="item-description"><strong>Technologies:</strong> ${project.technologies}</div>
+                <div class="item-title">${project.name || 'Project Name'}</div>
+                <div class="item-subtitle">${project.startDate || 'Start Date'} - ${project.endDate || 'End Date'}</div>
+                <div class="item-description">${project.description || 'Project description'}</div>
+                <div class="item-description"><strong>Technologies:</strong> ${project.technologies || 'Technologies used'}</div>
                 ${project.link ? `<div class="item-description"><strong>Link:</strong> ${project.link}</div>` : ''}
               </div>
             `).join('')}
@@ -167,8 +167,8 @@ const generateResumeHTML = (data, templateType = 'modern') => {
             <div class="section-title">CERTIFICATIONS</div>
             ${certifications.map(cert => `
               <div class="item">
-                <div class="item-title">${cert.name}</div>
-                <div class="item-subtitle">${cert.issuer} | ${cert.date}</div>
+                <div class="item-title">${cert.name || 'Certification Name'}</div>
+                <div class="item-subtitle">${cert.issuer || 'Issuer'} | ${cert.date || 'Date'}</div>
                 ${cert.link ? `<div class="item-description">${cert.link}</div>` : ''}
               </div>
             `).join('')}
@@ -185,24 +185,357 @@ app.get('/api/templates', (req, res) => {
   res.json(templates);
 });
 
-app.post('/api/generate-resume', async (req, res) => {
+// Test endpoint to check if Puppeteer is working
+app.get('/api/test-puppeteer', async (req, res) => {
+  let browser;
   try {
-    const { resumeData, template = 'modern' } = req.body;
-    
-    if (!resumeData || !resumeData.personalInfo) {
-      return res.status(400).json({ error: 'Resume data is required' });
-    }
-
-    const html = generateResumeHTML(resumeData, template);
-    
-    const browser = await puppeteer.launch({
+    console.log('Testing Puppeteer...');
+    browser = await puppeteer.launch({
       headless: 'new',
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
+      executablePath: puppeteer.executablePath(),
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-accelerated-2d-canvas',
+        '--disable-gpu'
+      ]
     });
     
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0' });
+    await page.setContent('<html><body><h1>Test</h1></body></html>');
+    const pdf = await page.pdf({ format: 'A4' });
     
+    res.setHeader('Content-Type', 'application/pdf');
+    res.send(pdf);
+  } catch (error) {
+    console.error('Puppeteer test error:', error);
+    res.status(500).json({ error: 'Puppeteer test failed', details: error.message });
+  } finally {
+    if (browser) {
+      try {
+        await browser.close();
+        console.log('Browser closed successfully');
+      } catch (e) {
+        console.error('Browser close error:', e);
+      }
+    }
+  }
+});
+
+// app.post('/api/generate-resume', async (req, res) => {
+
+
+//   let browser;
+//   try {
+//     console.log('Received request to generate resume');
+//     console.log('Request body:', JSON.stringify(req.body, null, 2));
+//     const { resumeData, template = 'modern' } = req.body;
+    
+//     if (!resumeData?.personalInfo?.name) {
+//       console.error('Invalid data received:', { personalInfo: resumeData?.personalInfo });
+//       return res.status(400).json({ 
+//         error: 'Invalid resume data provided',
+//         requiredFields: ['personalInfo.name', 'personalInfo.email']
+//       });
+//     }
+
+//     console.log('Generating HTML...');
+//     const html = generateResumeHTML(resumeData, template);
+//     console.log('HTML generated successfully');
+//     console.log('HTML length:', html.length);
+//     console.log('HTML preview (first 500 chars):', html.substring(0, 500));
+    
+//     // Enhanced Puppeteer launch options
+//     console.log('Launching browser...');
+//     browser = await puppeteer.launch({
+//       headless: 'new',
+//       executablePath: puppeteer.executablePath(),
+//       args: [
+//         '--no-sandbox',
+//         '--disable-setuid-sandbox',
+//         '--disable-dev-shm-usage',
+//         '--disable-accelerated-2d-canvas',
+//         '--disable-gpu'
+//       ],
+//       defaultViewport: null
+//     });
+//     console.log('Browser launched successfully');
+    
+//     const page = await browser.newPage();
+//     console.log('New page created');
+
+//     await page.setContent(html, { 
+//       waitUntil: ['domcontentloaded', 'networkidle0'] 
+//     });
+//     console.log('Content set successfully');
+    
+//     // Corrected delay method
+//     await new Promise(resolve => setTimeout(resolve, 500));
+    
+//     console.log('Generating PDF...');
+//     const pdf = await page.pdf({
+//       format: 'A4',
+//       printBackground: true,
+//       margin: {
+//         top: '20px',
+//         right: '20px',
+//         bottom: '20px',
+//         left: '20px'
+//       }
+//     });
+//     console.log('PDF generated successfully');
+
+//     const fileName = `resume_${resumeData.personalInfo.name.replace(/\s+/g, '_')}.pdf`;
+    
+//     // Set proper headers
+//     res.setHeader('Content-Type', 'application/pdf');
+//     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+//     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+    
+//     console.log('Sending PDF response');
+//     return res.send(pdf);
+    
+//   } catch (error) {
+//     console.error('PDF Generation Error:', error);
+//     console.error('Error stack:', error.stack);
+//     return res.status(500).json({ 
+//       error: 'Failed to generate PDF',
+//       details: error.message,
+//       stack: error.stack
+//     });
+//   } finally {
+//     if (browser) {
+//       try {
+//         await browser.close();
+//         console.log('Browser closed successfully');
+//       } catch (e) {
+//         console.error('Browser close error:', e);
+//       }
+//     }
+//   }
+// });
+
+// app.post('/api/generate-resume', async (req, res) => {
+//   let browser;
+//   try {
+//     console.log('Received request to generate resume');
+//     const { resumeData, template = 'modern' } = req.body;
+    
+//     if (!resumeData?.personalInfo?.name) {
+//       console.error('Invalid data received:', { personalInfo: resumeData?.personalInfo });
+//       return res.status(400).json({ 
+//         error: 'Invalid resume data provided',
+//         requiredFields: ['personalInfo.name', 'personalInfo.email']
+//       });
+//     }
+
+//     console.log('Generating HTML...');
+//     const html = generateResumeHTML(resumeData, template);
+//     console.log('HTML generated successfully');
+    
+//     console.log('Launching browser...');
+//     browser = await puppeteer.launch({
+//       headless: 'new',
+//       executablePath: puppeteer.executablePath(),
+//       args: [
+//         '--no-sandbox',
+//         '--disable-setuid-sandbox',
+//         '--disable-dev-shm-usage',
+//         '--disable-accelerated-2d-canvas',
+//         '--disable-gpu'
+//       ],
+//       defaultViewport: null
+//     });
+//     console.log('Browser launched successfully');
+    
+//     const page = await browser.newPage();
+//     console.log('New page created');
+
+//     await page.emulateMediaType('screen'); // This is a new, important addition
+//     await page.setContent(html, { 
+//       waitUntil: ['domcontentloaded', 'networkidle0'] 
+//     });
+//     console.log('Content set successfully');
+
+//     // Wait specifically for the main container to be visible and rendered
+//     await page.waitForSelector('.container', { timeout: 5000 });
+    
+//     console.log('Generating PDF...');
+//     const pdf = await page.pdf({
+//       format: 'A4',
+//       printBackground: true,
+//       margin: {
+//         top: '20px',
+//         right: '20px',
+//         bottom: '20px',
+//         left: '20px'
+//       }
+//     });
+//     console.log('PDF generated successfully');
+
+//     const fileName = `resume_${resumeData.personalInfo.name.replace(/\s+/g, '_')}.pdf`;
+    
+//     res.setHeader('Content-Type', 'application/pdf');
+//     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+//     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+    
+//     console.log('Sending PDF response');
+//     return res.send(pdf);
+    
+//   } catch (error) {
+//     console.error('PDF Generation Error:', error);
+//     return res.status(500).json({ 
+//       error: 'Failed to generate PDF',
+//       details: error.message,
+//     });
+//   } finally {
+//     if (browser) {
+//       try {
+//         await browser.close();
+//         console.log('Browser closed successfully');
+//       } catch (e) {
+//         console.error('Browser close error:', e);
+//       }
+//     }
+//   }
+// });
+
+// app.post('/api/generate-resume', async (req, res) => {
+//   let browser;
+//   try {
+//     console.log('Received request to generate resume');
+//     const { resumeData, template = 'modern' } = req.body;
+    
+//     if (!resumeData?.personalInfo?.name) {
+//       console.error('Invalid data received:', { personalInfo: resumeData?.personalInfo });
+//       return res.status(400).json({ 
+//         error: 'Invalid resume data provided',
+//         requiredFields: ['personalInfo.name', 'personalInfo.email']
+//       });
+//     }
+
+//     console.log('Generating HTML...');
+//     const html = generateResumeHTML(resumeData, template);
+//     console.log('HTML generated successfully');
+    
+//     console.log('Launching browser...');
+//     browser = await puppeteer.launch({
+//       headless: 'new',
+//       executablePath: puppeteer.executablePath(),
+//       args: [
+//         '--no-sandbox',
+//         '--disable-setuid-sandbox',
+//         '--disable-dev-shm-usage',
+//         '--disable-accelerated-2d-canvas',
+//         '--disable-gpu'
+//       ],
+//       defaultViewport: { // Set a default viewport for consistent rendering
+//         width: 800,
+//         height: 1120
+//       }
+//     });
+//     console.log('Browser launched successfully');
+    
+//     const page = await browser.newPage();
+//     console.log('New page created');
+
+//     await page.setContent(html, { 
+//       waitUntil: 'networkidle0' 
+//     });
+//     console.log('Content set successfully');
+    
+//     // Add a final delay to ensure all content is fully rendered
+//     await new Promise(resolve => setTimeout(resolve, 500));
+    
+//     console.log('Generating PDF...');
+//     const pdf = await page.pdf({
+//       format: 'A4',
+//       printBackground: true,
+//       margin: {
+//         top: '20px',
+//         right: '20px',
+//         bottom: '20px',
+//         left: '20px'
+//       }
+//     });
+//     console.log('PDF generated successfully');
+
+//     const fileName = `resume_${resumeData.personalInfo.name.replace(/\s+/g, '_')}.pdf`;
+    
+//     res.setHeader('Content-Type', 'application/pdf');
+//     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+//     res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+    
+//     console.log('Sending PDF response');
+//     return res.send(pdf);
+    
+//   } catch (error) {
+//     console.error('PDF Generation Error:', error);
+//     return res.status(500).json({ 
+//       error: 'Failed to generate PDF',
+//       details: error.message,
+//     });
+//   } finally {
+//     if (browser) {
+//       try {
+//         await browser.close();
+//         console.log('Browser closed successfully');
+//       } catch (e) {
+//         console.error('Browser close error:', e);
+//       }
+//     }
+//   }
+// });
+
+app.post('/api/generate-resume', async (req, res) => {
+  let browser;
+  try {
+    console.log('Received request to generate resume');
+    const { resumeData, template = 'modern' } = req.body;
+    
+    if (!resumeData?.personalInfo?.name) {
+      console.error('Invalid data received:', { personalInfo: resumeData?.personalInfo });
+      return res.status(400).json({ 
+        error: 'Invalid resume data provided',
+        requiredFields: ['personalInfo.name', 'personalInfo.email']
+      });
+    }
+
+    console.log('Generating HTML...');
+    const html = generateResumeHTML(resumeData, template);
+    console.log('HTML generated successfully');
+    
+    console.log('Launching browser...');
+    browser = await puppeteer.launch({
+      headless: 'new',
+      executablePath: puppeteer.executablePath(),
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+        '--disable-accelerated-2d-canvas',
+        '--disable-gpu'
+      ],
+      defaultViewport: { // Set a default viewport for consistent rendering
+        width: 800,
+        height: 1120
+      }
+    });
+    console.log('Browser launched successfully');
+    
+    const page = await browser.newPage();
+    console.log('New page created');
+
+    await page.setContent(html, { 
+      waitUntil: 'networkidle0' 
+    });
+    console.log('Content set successfully');
+    
+    // Add a final delay to ensure all content is fully rendered
+    await new Promise(resolve => setTimeout(resolve, 1000)); // Increased delay to 1 second
+    
+    console.log('Generating PDF...');
     const pdf = await page.pdf({
       format: 'A4',
       printBackground: true,
@@ -213,18 +546,32 @@ app.post('/api/generate-resume', async (req, res) => {
         left: '20px'
       }
     });
-    
-    await browser.close();
-    
+    console.log('PDF generated successfully');
+
     const fileName = `resume_${resumeData.personalInfo.name.replace(/\s+/g, '_')}.pdf`;
     
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-    res.send(pdf);
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+    
+    console.log('Sending PDF response');
+    return res.send(pdf);
     
   } catch (error) {
-    console.error('Error generating PDF:', error);
-    res.status(500).json({ error: 'Failed to generate PDF' });
+    console.error('PDF Generation Error:', error);
+    return res.status(500).json({ 
+      error: 'Failed to generate PDF',
+      details: error.message,
+    });
+  } finally {
+    if (browser) {
+      try {
+        await browser.close();
+        console.log('Browser closed successfully');
+      } catch (e) {
+        console.error('Browser close error:', e);
+      }
+    }
   }
 });
 

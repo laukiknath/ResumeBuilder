@@ -1,9 +1,12 @@
 import jsPDF from 'jspdf';
 import { ResumeData } from '../types/resume';
-import { loadResumeData } from './localStorage';
+//import { loadResumeData } from './localStorage';
 
 export const generatePDF = (data: ResumeData, template: string = 'modern'): void => {
+  try{
+    console.log('1',JSON.parse(JSON.stringify(data)));
   const pdf = new jsPDF();
+  console.log('inst sucess');
   const pageWidth = pdf.internal.pageSize.width;
   const pageHeight = pdf.internal.pageSize.height;
   let currentY = 20;
@@ -187,6 +190,12 @@ export const generatePDF = (data: ResumeData, template: string = 'modern'): void
   // Save the PDF
   const fileName = `resume_${data.personalInfo.fullName.replace(/\s+/g, '_')}.pdf`;
   pdf.save(fileName);
+  console.log("generated");
+}catch(error){
+console.error('error',error);
+console.error('Error occurred with data:', JSON.parse(JSON.stringify(data)));
+    throw error;
+}
 };
 
 // import { jsPDF } from 'jspdf';

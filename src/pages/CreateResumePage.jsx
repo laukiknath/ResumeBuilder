@@ -82,6 +82,70 @@ const CreateResumePage = ({ selectedTemplate }) => {
     }));
   };
 
+  // const handleGenerateResume = async () => {
+  //   setIsGenerating(true);
+  //   setError('');
+
+  //   try {
+  //     const response = await axios.post(
+  //       'http://localhost:5000/api/generate-resume',
+  //       {
+  //         resumeData,
+  //         template: selectedTemplate || 'modern',
+  //       },
+  //       {
+  //         responseType: 'blob',
+  //       }
+  //     );
+
+  //     // Create blob link to download
+  //     const url = window.URL.createObjectURL(new Blob([response.data]));
+  //     const link = document.createElement('a');
+  //     link.href = url;
+  //     link.setAttribute('download', `resume_${resumeData.personalInfo.name.replace(/\s+/g, '_')}.pdf`);
+  //     document.body.appendChild(link);
+  //     link.click();
+  //     link.remove();
+  //     window.URL.revokeObjectURL(url);
+
+  //     // Save to localStorage
+  //     const savedResumes = JSON.parse(localStorage.getItem('savedResumes') || '[]');
+  //     savedResumes.unshift({
+  //       id: Date.now(),
+  //       name: resumeData.personalInfo.name,
+  //       template: selectedTemplate,
+  //       createdAt: new Date().toISOString(),
+  //       data: resumeData,
+  //     });
+  //     localStorage.setItem('savedResumes', JSON.stringify(savedResumes.slice(0, 10))); // Keep last 10
+
+  //   } catch (error) {
+  //     console.error('Error generating resume:', error);
+  //     console.error('Error response:', error.response);
+      
+  //     let errorMessage = 'Failed to generate resume. Please try again.';
+      
+  //     if (error.response) {
+  //       // Server responded with error
+  //       if (error.response.data && typeof error.response.data === 'object') {
+  //         errorMessage = error.response.data.error || error.response.data.details || errorMessage;
+  //       } else if (typeof error.response.data === 'string') {
+  //         errorMessage = error.response.data;
+  //       }
+  //     } else if (error.request) {
+  //       // Network error
+  //       errorMessage = 'Network error. Please check if the server is running.';
+  //     } else {
+  //       // Other error
+  //       errorMessage = error.message || errorMessage;
+  //     }
+      
+  //     setError(errorMessage);
+  //   } finally {
+  //     setIsGenerating(false);
+  //   }
+  // };
+
   const handleGenerateResume = async () => {
     setIsGenerating(true);
     setError('');
@@ -121,7 +185,22 @@ const CreateResumePage = ({ selectedTemplate }) => {
 
     } catch (error) {
       console.error('Error generating resume:', error);
-      setError('Failed to generate resume. Please try again.');
+      console.error('Error response:', error.response);
+      
+      let errorMessage = 'Failed to generate resume. Please try again.';
+      
+      if (error.response) {
+        // Server responded with an error status code (e.g., 500)
+        errorMessage = 'An error occurred on the server. Please check the server logs.';
+      } else if (error.request) {
+        // The request was made but no response was received
+        errorMessage = 'Network error. Please check if the server is running.';
+      } else {
+        // Something else happened while setting up the request
+        errorMessage = error.message || errorMessage;
+      }
+      
+      setError(errorMessage);
     } finally {
       setIsGenerating(false);
     }
