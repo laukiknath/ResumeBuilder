@@ -38,19 +38,53 @@ const SignUp = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const { password, confirmPassword } = formData;
-    if (password !== confirmPassword) {
-      alert('Passwords do not match');
-      return;
+  // const handleSubmit = (e) => {
+  //   e.preventDefault();
+  //   const { password, confirmPassword } = formData;
+  //   if (password !== confirmPassword) {
+  //     alert('Passwords do not match');
+  //     return;
+  //   }
+
+  //   // Save logic here (e.g., API call)
+  //   alert('Registration successful!');
+  //   navigate('/login');
+  // };
+
+
+  // In your SignUp component
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  const { password, confirmPassword } = formData;
+  
+  if (password !== confirmPassword) {
+    alert('Passwords do not match');
+    return;
+  }
+
+  try {
+    // ADD THIS API CALL:
+    const response = await fetch('http://localhost:5000/api/auth/register', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(formData),
+    });
+
+    const data = await response.json();
+    
+    if (response.ok) {
+      alert('Registration successful!');
+      navigate('/login');
+    } else {
+      alert(data.message || 'Registration failed');
     }
-
-    // Save logic here (e.g., API call)
-    alert('Registration successful!');
-    navigate('/login');
-  };
-
+  } catch (error) {
+    console.error('Registration error:', error);
+    alert('Registration failed. Please try again.');
+  }
+};
   return (
     <Box
       sx={{

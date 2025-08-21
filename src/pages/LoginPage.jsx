@@ -11,12 +11,32 @@ const LoginPage = ({ onLogin , onGuestLogin }) => {
   const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate(); // Initialize navigate
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (email && password) {
-      onLogin(); // ✅ Replace this with actual login logic or API later
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+  
+  try {
+    const response = await fetch('http://localhost:5000/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const data = await response.json();
+    
+    if (response.ok) {
+      // Login successful
+      localStorage.setItem('token', data.token);
+      onLogin(); // Your existing login handler
+    } else {
+      alert(data.message || 'Login failed');
     }
-  };
+  } catch (error) {
+    console.error('Login error:', error);
+    alert('Login failed. Please try again.');
+  }
+};
 
   const handleGuestLogin = () => {
     onGuestLogin();
